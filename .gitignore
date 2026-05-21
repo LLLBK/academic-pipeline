@@ -1,0 +1,23 @@
+# ========== 隐私 / 密钥 ==========
+config.json
+
+# ========== 内容文件（版权 / 下载 / 转写） ==========
+downloads/
+converted/
+cleaned/
+translated/
+
+# ========== Python ==========
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ========== macOS ==========
+.DS_Store
+*.swp
+*.swo
+*~
