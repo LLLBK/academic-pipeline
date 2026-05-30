@@ -7,6 +7,12 @@ converted/
 cleaned/
 translated/
 
+# ========== 笔记 / 研究产出 ==========
+Toynbee Chapters/
+sunderland_early_rise_storyline/
+walpole_1705_office_chain/
+*书中真人真事*
+
 # ========== Python ==========
 __pycache__/
 *.pyc

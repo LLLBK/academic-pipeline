@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 
 import requests
@@ -148,7 +149,7 @@ def download_from_annas(query: str, filetype: str = "pdf") -> Path | None:
     """在 Annas Archive 搜索并下载。"""
     _ensure_dirs()
     log.info(f"Annas Archive 搜索: {query}")
-    search_url = f"{ANNAS_BASE}/search?q={__import__('urllib.parse').quote(query)}&content={filetype}&ext={filetype}"
+    search_url = f"{ANNAS_BASE}/search?q={urllib.parse.quote(query)}&content={filetype}&ext={filetype}"
     headers = {
         "User-Agent": "Mozilla/5.0 ... Chrome/120.0.0.0 Safari/537.36",
         "Cookie": f"annas_secret={ANNAS_SECRET}",
@@ -407,7 +408,7 @@ def convert_to_markdown(filepath: Path) -> Path | None:
 # ============================================================
 
 def clean_markdown(filepath: Path) -> Path | None:
-    """清洗：删脚注 → 去重标题 → 合并断段落。"""
+    """清洗：删脚注 → 去重标题 → 合并断段落，并另存为 TXT 版。"""
     _ensure_dirs()
     log.info(f"清洗: {filepath.name}")
     text = filepath.read_text(encoding="utf-8")
@@ -420,9 +421,16 @@ def clean_markdown(filepath: Path) -> Path | None:
     text = _merge_split_paragraphs(text)
     log.info(f"清洗: {orig} → {len(text)} chars")
 
-    out = CLEANED_DIR / filepath.name
-    out.write_text(text, encoding="utf-8")
-    return out
+    md_out = CLEANED_DIR / filepath.name
+    md_out.write_text(text, encoding="utf-8")
+
+    # 同时输出 TXT 版：去掉 Markdown 标记
+    txt_out = CLEANED_DIR / filepath.with_suffix(".txt").name
+    plain = _strip_markdown(text)
+    txt_out.write_text(plain, encoding="utf-8")
+    log.info(f"TXT 另存: {txt_out} ({len(plain)} chars)")
+
+    return md_out
 
 
 def _remove_footnotes(text: str) -> str:
@@ -547,6 +555,44 @@ def _dedup_chapter_titles(text: str) -> str:
             seen.add(s)
         out.append(line)
     return "\n".join(out)
+
+
+def _strip_markdown(text: str) -> str:
+    """去掉 Markdown 标记，保留纯文本段落结构。"""
+    # 图片 ![alt](url) → 删除整行
+    text = re.sub(r'!\[.*?\]\(.*?\)', '', text)
+    # 链接 [text](url) → text
+    text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text)
+    # 标题标记 #
+    text = re.sub(r'^#+\s*', '', text, flags=re.MULTILINE)
+    # 标题末尾的 ---（如 "Sir Robert Walpole ---"）
+    text = re.sub(r'\s+---+', '', text)
+    # 粗体/斜体 ** * __ _
+    text = re.sub(r'\*{1,3}|_{1,3}', '', text)
+    # 行内代码/代码块标记
+    text = re.sub(r'`{1,3}', '', text)
+    # 引用标记 >
+    text = re.sub(r'^>\s*', '', text, flags=re.MULTILINE)
+    # 水平线 --- → 空行
+    text = re.sub(r'^---+$', '', text, flags=re.MULTILINE)
+    # 行尾两个空格（markdown 换行符）→ 空格
+    text = re.sub(r'  \n', '\n', text)
+    # 内联 HTML
+    text = re.sub(r'<[^>]+>', '', text)
+    # 折叠多余空行
+    lines = text.split('\n')
+    out = []
+    blank = False
+    for line in lines:
+        s = line.strip()
+        if not s:
+            if not blank:
+                out.append('')
+                blank = True
+        else:
+            out.append(s)
+            blank = False
+    return '\n'.join(out)
 
 
 def _merge_split_paragraphs(text: str) -> str:
